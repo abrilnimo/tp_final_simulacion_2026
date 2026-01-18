@@ -195,13 +195,13 @@ def monthly_cost(CBP, CA, DP, CBI, DI):
 
 def calc_final_results(STOI, STOP, CINC, CI, CPA, CP, CBP, CA, DP, CBI, DI, T):
     PTOI_array = intervention_drone_idle_pct(STOI, T)
-    PROP_array = patrol_drone_idle_pct(STOP, T)
+    PTOP_array = patrol_drone_idle_pct(STOP, T)
     PINC = undetected_incidents_pct(CINC, CI)
     PIND = uncovered_incidents_pct(CINC, CI)
     PPA = delayed_patrol_pct(CPA, CP)
     CM = monthly_cost(CBP, CA, DP, CBI, DI)
 
-    return PTOI_array, PROP_array, PINC, PIND, PPA, CM
+    return PTOI_array, PTOP_array, PINC, PIND, PPA, CM
 
 # ================================== SIMULATION =================================== #
 
