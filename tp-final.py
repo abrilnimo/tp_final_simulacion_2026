@@ -212,23 +212,31 @@ def simulation(DP,DI,AB,FS):
     
     if AB == 72:
         sensor = "CMOS 4/3 Integrated Sensor"
+        CA = 0    
     elif AB == 110:
         sensor = "DL 18mm F2.8 Lens"
+        CA = 120    
     elif AB == 138:
         sensor = "H20 Series Sensor"
+        CA = 320
     else:
         sensor = "Unknown Sensor"
     
     print(f'\nPatrol drones will be equipped with {sensor} ({AB} meters).')
+    
+    CBP = 1500 # Costo Base Patrulla
+    CBI = 4500  # Costo Base Intervención
 
     T, TPP, TPI, TCP_array ,TCI_array , STOP_array , STOI_array , CI, CP, CINC, CIND, CPA = set_initial_conditions(CP,CI)
 
+    # Initialize initial events    
+    II = time_between_incidents()
+    TPI = II
+    TPP = FS
+    
     repeat = True
 
     while repeat:
-        
-        # TODO - Complete
-
         print(f"\nT={T} | TPP={TPP} | TPI={TPI}")
         print(f"CI={CI} | CP={CP} | CINC={CINC} | CIND={CIND} | CPA={CPA}")
         print(f"TCP_array: {TCP_array}")
@@ -241,7 +249,16 @@ def simulation(DP,DI,AB,FS):
             (TPI, 1, lambda: incident(T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND))
         ]
 
-        # TODO - Complete
+        time_val, priority, event = min(candidates, key=lambda x: (x[0], x[1]))
+        
+        print(f"[SELECTED EVENT] Priority={priority} at T={time_val}")
+
+        ret = event()
+        
+        if priority == 0:  # Patrol Event
+            T, TPP, TCP_array, STOP_array, CP, CPA = ret
+        else:              # Incident Event 
+            T, TPI, TCI_array, STOI_array, CI, CINC, CIND = ret
 
         if T >= TF:
             repeat = False
@@ -262,3 +279,4 @@ def simulation(DP,DI,AB,FS):
     }
 
 # ===================================== MAIN ====================================== #
+
