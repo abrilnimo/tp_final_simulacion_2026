@@ -2,7 +2,10 @@ from scipy import stats
 import random
 import math
 
+# =================================== CONSTANTS ==================================== #
+
 HV = float('inf')
+TF = 43200 # five years 2628000
 security_waiting_time_I = 30  # minutes 
 security_waiting_time_P = 20  # minutes 
 
@@ -28,10 +31,10 @@ def drone_charge_time(flight_time, security_waiting_time, pct):
     return dct 
 
 def non_det_prob(AB):
-    det_prob = [(AB * 17_000) / 4_400_000] * 0.473
+    det_prob = ((AB * 17_000) / 4_400_000) * 0.473
     return 1 - det_prob
 
-def incident_det_prob(AB, CIND):
+def incident_det_prob(AB):
     
     R1 = random.random()
     R2 = random.random()
@@ -41,7 +44,6 @@ def incident_det_prob(AB, CIND):
         return True
     else:
         if R2 < PnoDet:
-            CIND += 1
             return False
         else:
             return True    
@@ -136,6 +138,8 @@ def incident(T, TPI, TCI_array ,STOI_array , CI, CINC, AB, CIND):
                 TCI_array[i] = TCI_array[i] + TA + TDCI
             else:
                 CINC += 1
+    else: 
+        CIND += 1
     return T, TPI, TCI_array ,STOI_array , CI, CINC, CIND
 
 def drone_patrol(T, TPP, TCP_array ,STOP_array , CP, CPA, FS):
@@ -176,28 +180,28 @@ def patrol_drone_idle_pct(STOP, T):
 def uncovered_incidents_pct(CINC, CI):
     print(f"Calculating Uncovered Incidents Percentage...")
     print(f"CINC: {CINC}\nCI: {CI}")
-    return (CINC/CI * 100)
+    return 0 if CI == 0 else (CINC / CI * 100)
 
 def undetected_incidents_pct(CIND, CI):
     print(f"Calculating Undetected Incidents Percentage...")
     print(f"CINC: {CIND}\nCI: {CI}")
-    return (CIND/CI * 100)
+    return 0 if CI == 0 else (CIND / CI * 100)
 
 def delayed_patrol_pct(CPA, CP):
     print(f"Calculating Delayed Patrols Percentage...")
     print(f"CPA: {CPA}\nCP: {CP}")
-    return (CPA/CP * 100)
+    return 0 if CP == 0 else (CPA / CP * 100)
 
 def monthly_cost(CBP, CA, DP, CBI, DI):
     print(f"Calculating Monthly Cost...")
     print(f"CBP: {CBP}\nCA: {CA}\nDP: {DP}\nCBI: {CBI}\nDI: {DI}")
     return (CBP + CA) * DP + CBI * DI
 
-def calc_final_results(STOI, STOP, CINC, CI, CPA, CP, CBP, CA, DP, CBI, DI, T):
+def calc_final_results(STOI, STOP, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T):
     PTOI_array = intervention_drone_idle_pct(STOI, T)
     PTOP_array = patrol_drone_idle_pct(STOP, T)
     PINC = undetected_incidents_pct(CINC, CI)
-    PIND = uncovered_incidents_pct(CINC, CI)
+    PIND = uncovered_incidents_pct(CIND, CI)
     PPA = delayed_patrol_pct(CPA, CP)
     CM = monthly_cost(CBP, CA, DP, CBI, DI)
 
@@ -227,16 +231,13 @@ def simulation(DP,DI,AB,FS):
     CBP = 1500 # Costo Base Patrulla
     CBI = 4500  # Costo Base Intervención
 
-    T, TPP, TPI, TCP_array ,TCI_array , STOP_array , STOI_array , CI, CP, CINC, CIND, CPA = set_initial_conditions(CP,CI)
-
-    # Initialize initial events    
-    II = time_between_incidents()
-    TPI = II
-    TPP = FS
+    T, TPP, TPI, TCP_array ,TCI_array , STOP_array , STOI_array , CI, CP, CINC, CIND, CPA = set_initial_conditions(DP,DI)
     
     repeat = True
+    DEBUG = False
 
     while repeat:
+       if DEBUG:
         print(f"\nT={T} | TPP={TPP} | TPI={TPI}")
         print(f"CI={CI} | CP={CP} | CINC={CINC} | CIND={CIND} | CPA={CPA}")
         print(f"TCP_array: {TCP_array}")
@@ -251,19 +252,20 @@ def simulation(DP,DI,AB,FS):
 
         time_val, priority, event = min(candidates, key=lambda x: (x[0], x[1]))
         
-        print(f"[SELECTED EVENT] Priority={priority} at T={time_val}")
+        if DEBUG:
+            print(f"[SELECTED EVENT] Priority={priority} at T={time_val}")
 
-        ret = event()
+        variables = event()
         
-        if priority == 0:  # Patrol Event
-            T, TPP, TCP_array, STOP_array, CP, CPA = ret
-        else:              # Incident Event 
-            T, TPI, TCI_array, STOI_array, CI, CINC, CIND = ret
+        if priority == 0:  # patrol Event
+            T, TPP, TCP_array, STOP_array, CP, CPA = variables
+        else:              # incident Event 
+            T, TPI, TCI_array, STOI_array, CI, CINC, CIND = variables
 
         if T >= TF:
             repeat = False
     
-    PTOI_array, PROP_array, PINC, PIND, PPA, CM = calc_final_results(STOI_array, STOP_array, CINC, CI, CPA, CP, CBP, CA)
+    PTOI_array, PROP_array, PINC, PIND, PPA, CM = calc_final_results(STOI_array, STOP_array, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T)
     
     return {
         'INTERVENTION DRONES':DI,
@@ -280,3 +282,46 @@ def simulation(DP,DI,AB,FS):
 
 # ===================================== MAIN ====================================== #
 
+# Scenaries
+# Actual: DP = 3, DI = 2, AB = 30, FS = 30
+# More cover: DP = 5, DI = 1, AB = 110, FS = 15
+# Better attention: DP = 3, DI = 2, AB = 110, FS = 60
+
+
+def main():
+
+    scenarios = {
+    "actual": {
+        "DP": 3,
+        "DI": 2,
+        "AB": 30,
+        "FS": 30
+    },
+    "more_cover": {
+        "DP": 5,
+        "DI": 1,
+        "AB": 110,
+        "FS": 15
+    },
+    "better_attention": {
+        "DP": 3,
+        "DI": 2,
+        "AB": 110,
+        "FS": 60
+    }
+    }
+    scenario = scenarios["actual"]  # cambia el nombre aquí
+
+    result = simulation(
+        scenario["DP"],
+        scenario["DI"],
+        scenario["AB"],
+        scenario["FS"]
+    )
+
+    print("\nSimulation Results:")
+    for key, value in result.items():
+        print(f"{key}: {value}")
+
+if __name__ == "__main__":
+    main()
