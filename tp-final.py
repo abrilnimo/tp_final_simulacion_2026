@@ -3,7 +3,7 @@ import random
 import math
 
 # =================================== CONSTANTS ==================================== #
-
+DEBUG = True
 HV = float('inf')
 TF = 43200 # five years 2628000
 security_waiting_time_I = 30  # minutes 
@@ -56,11 +56,10 @@ def calculate_pct(numerator, denominator):
 # ===================================== FDPs ====================================== #
 
 def time_between_incidents():
-    b = 4.044584632962318e-09
-    c = 981.0519628917903
-    loc = -0.8132221914910303
-    scale = 0.8132221886765629
-    raw = stats.truncpareto.rvs(b, c, loc, scale)
+    a = 0.7282550689399366
+    loc = -2.919949629228323e-29
+    scale = 337.1373264231768
+    raw = stats.erlang.rvs(a, loc, scale)
     return max(1, int(math.ceil(raw)))
 
 def incident_handling_time():
@@ -122,7 +121,7 @@ def incident(T, TPI, TCI_array ,STOI_array , CI, CINC, AB, CIND):
     T= TPI
     II=time_between_incidents()
     TPI= T + II
-    incident_detected = incident_det_prob(AB, CIND)
+    incident_detected = incident_det_prob(AB)
     CI += 1 #contador de incidentes
     if incident_detected:
         PDBI=discharge_rate_incident()
@@ -214,9 +213,10 @@ def simulation(DP,DI,AB,FS):
 
     print(f'\nPatrol drones will be dispatched every {FS} minutes.')
     
+    CA = 0
+
     if AB == 72:
-        sensor = "CMOS 4/3 Integrated Sensor"
-        CA = 0    
+        sensor = "CMOS 4/3 Integrated Sensor"  
     elif AB == 110:
         sensor = "DL 18mm F2.8 Lens"
         CA = 120    
@@ -234,7 +234,6 @@ def simulation(DP,DI,AB,FS):
     T, TPP, TPI, TCP_array ,TCI_array , STOP_array , STOI_array , CI, CP, CINC, CIND, CPA = set_initial_conditions(DP,DI)
     
     repeat = True
-    DEBUG = False
 
     while repeat:
        if DEBUG:
@@ -262,7 +261,7 @@ def simulation(DP,DI,AB,FS):
         else:              # incident Event 
             T, TPI, TCI_array, STOI_array, CI, CINC, CIND = variables
 
-        if T >= TF:
+        if T > TF:
             repeat = False
     
     PTOI_array, PROP_array, PINC, PIND, PPA, CM = calc_final_results(STOI_array, STOP_array, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T)
@@ -283,7 +282,7 @@ def simulation(DP,DI,AB,FS):
 # ===================================== MAIN ====================================== #
 
 # Scenaries
-# Actual: DP = 3, DI = 2, AB = 30, FS = 30
+# Actual: DP = 3, DI = 1, AB = 30, FS = 30
 # More cover: DP = 5, DI = 1, AB = 110, FS = 15
 # Better attention: DP = 3, DI = 2, AB = 110, FS = 60
 
@@ -291,26 +290,32 @@ def simulation(DP,DI,AB,FS):
 def main():
 
     scenarios = {
-    "actual": {
-        "DP": 3,
-        "DI": 2,
-        "AB": 30,
-        "FS": 30
-    },
-    "more_cover": {
-        "DP": 5,
-        "DI": 1,
-        "AB": 110,
-        "FS": 15
-    },
-    "better_attention": {
-        "DP": 3,
-        "DI": 2,
-        "AB": 110,
-        "FS": 60
+        "actual": {
+            "DP": 3,
+            "DI": 1,
+            "AB": 72,
+            "FS": 30
+        },
+        "more_cover": {
+            "DP": 5,
+            "DI": 1,
+            "AB": 138,
+            "FS": 15
+        },
+        "better_attention": {
+            "DP": 3,
+            "DI": 2,
+            "AB": 110,
+            "FS": 45
+        },
+        "balanced": {
+            "DP": 4,
+            "DI": 2,
+            "AB": 110,
+            "FS": 30
+        }
     }
-    }
-    scenario = scenarios["actual"]  # cambia el nombre aquí
+    scenario = scenarios["balanced"] 
 
     result = simulation(
         scenario["DP"],
