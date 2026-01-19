@@ -32,6 +32,7 @@ def drone_charge_time(flight_time, security_waiting_time, pct):
 
 def non_det_prob(AB):
     det_prob = ((AB * 17_000) / 4_400_000) * 0.473
+    det_prob = max(0.0, min(1.0, det_prob))
     return 1 - det_prob
 
 def incident_det_prob(AB):
@@ -183,7 +184,7 @@ def uncovered_incidents_pct(CINC, CI):
 
 def undetected_incidents_pct(CIND, CI):
     print(f"Calculating Undetected Incidents Percentage...")
-    print(f"CINC: {CIND}\nCI: {CI}")
+    print(f"CIND: {CIND}\nCI: {CI}")
     return 0 if CI == 0 else (CIND / CI * 100)
 
 def delayed_patrol_pct(CPA, CP):
@@ -311,7 +312,7 @@ def main():
         "balanced": {
             "DP": 4,
             "DI": 2,
-            "AB": 110,
+            "AB": 1300,
             "FS": 30
         }
     }
