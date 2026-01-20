@@ -1,8 +1,10 @@
 from scipy import stats
 import random
 import math
+import numpy as np
 
 # =================================== CONSTANTS ==================================== #
+
 DEBUG = True
 HV = float('inf')
 TF = 43200 # five years 2628000
@@ -28,10 +30,11 @@ def min_tc_max_sto(TC, STO):
 def drone_charge_time(flight_time, security_waiting_time, pct):
     rb = 100 - (flight_time * pct)                  # remaining battery
     dct = (100 - rb) * pct + security_waiting_time  # drone charge time
+    print(f"Drone charge time: {dct} minutes")
     return dct 
 
 def non_det_prob(AB):
-    det_prob = ((AB * 17_000) / 4_400_000) * 0.473
+    det_prob = ((AB * 15000) / 4400000)
     det_prob = max(0.0, min(1.0, det_prob))
     return 1 - det_prob
 
@@ -71,14 +74,29 @@ def incident_handling_time():
     return max(1, int(math.ceil(raw)))
 
 def flight_time():
-    a = 1.0796097990087736
-    b = 0.9883988706118508
-    c = 1.1032013649157717
-    z = 0.9915278871035587
-    loc = 49.99775688771051
-    scale = 15.002243112289493
-    raw = stats.gausshyper.rvs(a, b, c, z, loc, scale)
+    a = 1.0089418307175206
+    b = 1.450275616185169
+    c = 2.631976999236329
+    z = 0.30043146153130795
+    loc = 1.6664699525947562
+    scale = 81.87884462796703
+    
+    lower = 38
+    upper = 45
+
+    # CDF en los límites
+    u_min = stats.gausshyper.cdf(lower, a, b, c, z, loc=loc, scale=scale)
+    u_max = stats.gausshyper.cdf(upper, a, b, c, z, loc=loc, scale=scale)
+
+    # Uniforme acotado
+    u = np.random.uniform(u_min, u_max)
+
+    # Inversa de la CDF (distribución truncada)
+    raw = stats.gausshyper.ppf(u, a, b, c, z, loc=loc, scale=scale)
+
+    print(f"Flight time: {raw} minutes")
     return max(1, int(math.ceil(raw)))
+
 
 def discharge_rate_patrol():
     a = 1.0293330737154318
@@ -200,8 +218,8 @@ def monthly_cost(CBP, CA, DP, CBI, DI):
 def calc_final_results(STOI, STOP, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T):
     PTOI_array = intervention_drone_idle_pct(STOI, T)
     PTOP_array = patrol_drone_idle_pct(STOP, T)
-    PINC = undetected_incidents_pct(CINC, CI)
-    PIND = uncovered_incidents_pct(CIND, CI)
+    PINC = uncovered_incidents_pct(CINC, CI)
+    PIND = undetected_incidents_pct(CIND, CI)
     PPA = delayed_patrol_pct(CPA, CP)
     CM = monthly_cost(CBP, CA, DP, CBI, DI)
 
@@ -282,12 +300,6 @@ def simulation(DP,DI,AB,FS):
 
 # ===================================== MAIN ====================================== #
 
-# Scenaries
-# Actual: DP = 3, DI = 1, AB = 30, FS = 30
-# More cover: DP = 5, DI = 1, AB = 110, FS = 15
-# Better attention: DP = 3, DI = 2, AB = 110, FS = 60
-
-
 def main():
 
     scenarios = {
@@ -311,8 +323,8 @@ def main():
         },
         "balanced": {
             "DP": 4,
-            "DI": 2,
-            "AB": 1300,
+            "DI": 4,
+            "AB": 138,
             "FS": 30
         }
     }
