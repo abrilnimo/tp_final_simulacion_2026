@@ -5,11 +5,13 @@ import numpy as np
 
 # =================================== CONSTANTS ==================================== #
 
-DEBUG = True
+DEBUG = False
 HV = float('inf')
-TF = 43200 # five years 2628000
-security_waiting_time_I = 30  # minutes 
-security_waiting_time_P = 20  # minutes 
+TF = 2628000                      # five years 2628000
+security_waiting_time_I = 30    # minutes 
+security_waiting_time_P = 20    # minutes
+i_drone_charge_rate = 1.6       # % per minute
+p_drone_charge_rate = 1.25      # % per minute 
 
 # ================================== SUBROUTINES ================================== #
 
@@ -24,14 +26,17 @@ def min_tc_max_sto(TC, STO):
         elif v == min_val:
             if STO[i] > STO[pos]:
                 pos = i    
-    return pos
-        
+    return pos    
 
-def drone_charge_time(flight_time, security_waiting_time, pct):
-    rb = 100 - (flight_time * pct)                  # remaining battery
-    dct = (100 - rb) * pct + security_waiting_time  # drone charge time
-    print(f"Drone charge time: {dct} minutes")
-    return dct 
+def i_drone_charge_time(flight_time, pct):
+    consumed_battery = flight_time * pct                                        # remaining battery
+    dct = consumed_battery * i_drone_charge_rate + security_waiting_time_I      # drone charge time
+    return int(dct)
+
+def p_drone_charge_time(flight_time, pct):
+    consumed_battery = flight_time * pct                                        # remaining battery
+    dct = consumed_battery * p_drone_charge_rate + security_waiting_time_P      # drone charge time
+    return int(dct)
 
 def non_det_prob(AB):
     det_prob = ((AB * 15000) / 4400000)
@@ -67,11 +72,20 @@ def time_between_incidents():
     return max(1, int(math.ceil(raw)))
 
 def incident_handling_time():
-    c = 0.0101083090069761
-    loc =10.004166144880617
-    scale = 4.773199950454461
-    raw = stats.wrapcauchy.rvs(c, loc, scale)
-    return max(1, int(math.ceil(raw)))
+    a = 1.0065719468391285
+    loc = 10.004148693385131
+    scale = 109.9955124115118
+
+    upper = 41
+
+    # Límite inferior natural del soporte
+    u_min = stats.powerlaw.cdf(loc, a, loc=loc, scale=scale)
+    u_max = stats.powerlaw.cdf(upper, a, loc=loc, scale=scale)
+
+    u = np.random.uniform(u_min, u_max)
+    raw = stats.powerlaw.ppf(u, a, loc=loc, scale=scale)
+    return int(raw)
+
 
 def flight_time():
     a = 1.0089418307175206
@@ -94,25 +108,47 @@ def flight_time():
     # Inversa de la CDF (distribución truncada)
     raw = stats.gausshyper.ppf(u, a, b, c, z, loc=loc, scale=scale)
 
-    print(f"Flight time: {raw} minutes")
     return max(1, int(math.ceil(raw)))
 
 
 def discharge_rate_patrol():
-    a = 1.0293330737154318
-    b = 1.1652832802414712
-    loc = 1.8004633372542524
-    scale = 0.6999152061259953
-    raw = stats.beta.rvs(a, b, loc, scale)
-    return max(0, int(math.floor(raw)))
+    a = 1.551098217304939
+    loc = -1.2892834888568554
+    scale = 5.609751839910874
+
+    lower = 1.8
+    upper = 2.0
+
+    # CDF en los límites
+    u_min = stats.alpha.cdf(lower, a, loc=loc, scale=scale)
+    u_max = stats.alpha.cdf(upper, a, loc=loc, scale=scale)
+
+    # Uniforme acotado
+    u = np.random.uniform(u_min, u_max)
+
+    # Inversa de la CDF (alpha truncada)
+    raw = stats.alpha.ppf(u, a, loc=loc, scale=scale)
+    return raw
 
 def discharge_rate_incident():
-    b = 4.006498686176488
-    c = 1.2965678008659318
-    loc = -3.6274241959579987
-    scale = 5.727497061664321
-    raw = stats.truncpareto.rvs(b, c, loc, scale)
-    return max(1, int(math.ceil(raw)))
+    c = 2.304260940632176
+    d = 0.4653897939523137
+    loc = 2.2354003437135417e-06
+    scale = 1.1720085657420807
+
+    lower = 1.8
+    upper = 2.5
+
+    # CDF en los límites
+    u_min = stats.burr.cdf(lower, c, d, loc=loc, scale=scale)
+    u_max = stats.burr.cdf(upper, c, d, loc=loc, scale=scale)
+
+    # Uniforme acotado
+    u = np.random.uniform(u_min, u_max)
+
+    # Inversa de la CDF (Burr truncada)
+    raw = stats.burr.ppf(u, c, d, loc=loc, scale=scale)
+    return raw
 
 # ============================== INITIAL CONDITIONS =============================== #
 
@@ -132,7 +168,8 @@ def set_initial_conditions(P,I):
     CINC=0
     CIND=0
     CPA=0
-    return T, TPP, TPI, TCP_array, TCI_array, STOP_array, STOI_array, CI, CP, CINC, CIND, CPA
+    STA = 0
+    return T, TPP, TPI, TCP_array, TCI_array, STOP_array, STOI_array, CI, CP, CINC, CIND, CPA, STA
 
 # ==================================== EVENTS ===================================== #
 
@@ -145,7 +182,7 @@ def incident(T, TPI, TCI_array ,STOI_array , CI, CINC, AB, CIND):
     if incident_detected:
         PDBI=discharge_rate_incident()
         TA = incident_handling_time()
-        TDCI = drone_charge_time(TA, security_waiting_time_I, PDBI)
+        TDCI = i_drone_charge_time(TA, PDBI)
         i = min_tc_max_sto(TCI_array, STOI_array)
         if T>= TCI_array[i]:
             STOI_array[i] +=  T - TCI_array[i]
@@ -160,22 +197,24 @@ def incident(T, TPI, TCI_array ,STOI_array , CI, CINC, AB, CIND):
         CIND += 1
     return T, TPI, TCI_array ,STOI_array , CI, CINC, CIND
 
-def drone_patrol(T, TPP, TCP_array ,STOP_array , CP, CPA, FS):
+def drone_patrol(T, TPP, TCP_array ,STOP_array , CP, CPA, FS, STA):
     T= TPP
     TPP= T + FS
     TVP = flight_time()
     PDBP=discharge_rate_patrol()
-    TDCP= drone_charge_time(TVP, security_waiting_time_P, PDBP)
+    TDCP= p_drone_charge_time(TVP, PDBP)
     CP += 1  #contador de patrullas
     i = min_tc_max_sto(TCP_array, STOP_array)
     if T>= TCP_array[i]:
         STOP_array[i] +=  T - TCP_array[i]
         TCP_array[i]= T + TVP + TDCP
     else:
-        TPP+= TCP_array[i] - T
+        TA= TCP_array[i] - T
+        TPP += TA
         TCP_array[i] = TCP_array[i] + TVP + TDCP
+        STA += TA
         CPA += 1
-    return T, TPP, TCP_array, STOP_array, CP, CPA
+    return T, TPP, TCP_array, STOP_array, CP, CPA, STA
 
 # ==================================== RESULTS ==================================== #
 
@@ -210,92 +249,101 @@ def delayed_patrol_pct(CPA, CP):
     print(f"CPA: {CPA}\nCP: {CP}")
     return 0 if CP == 0 else (CPA / CP * 100)
 
+def average_delayed_patrol_time(STA, CPA):
+    print(f"Calculating Average Delayed Patrol Time...")
+    print(f"STA: {STA}\nCPA: {CPA}")
+    return 0 if CPA == 0 else (STA / CPA)
+
 def monthly_cost(CBP, CA, DP, CBI, DI):
     print(f"Calculating Monthly Cost...")
     print(f"CBP: {CBP}\nCA: {CA}\nDP: {DP}\nCBI: {CBI}\nDI: {DI}")
     return (CBP + CA) * DP + CBI * DI
 
-def calc_final_results(STOI, STOP, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T):
+def calc_final_results(STOI, STOP, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T, STA):
     PTOI_array = intervention_drone_idle_pct(STOI, T)
     PTOP_array = patrol_drone_idle_pct(STOP, T)
     PINC = uncovered_incidents_pct(CINC, CI)
     PIND = undetected_incidents_pct(CIND, CI)
     PPA = delayed_patrol_pct(CPA, CP)
+    PTPA = average_delayed_patrol_time(STA, CPA)
     CM = monthly_cost(CBP, CA, DP, CBI, DI)
 
-    return PTOI_array, PTOP_array, PINC, PIND, PPA, CM
+    return PTOI_array, PTOP_array, PINC, PIND, PPA, PTPA, CM
 
 # ================================== SIMULATION =================================== #
 
-def simulation(DP,DI,AB,FS):
+def simulation(DP, DI, AB, FS):
     print(f'\nStarting simulation with {DP} patrol drones and {DI} intervention drones...\n')
-
     print(f'\nPatrol drones will be dispatched every {FS} minutes.')
-    
+
     CA = 0
 
     if AB == 72:
-        sensor = "CMOS 4/3 Integrated Sensor"  
+        sensor = "CMOS 4/3 Integrated Sensor"
     elif AB == 110:
         sensor = "DL 18mm F2.8 Lens"
-        CA = 120    
+        CA = 120
     elif AB == 138:
         sensor = "H20 Series Sensor"
         CA = 320
     else:
         sensor = "Unknown Sensor"
-    
+
     print(f'\nPatrol drones will be equipped with {sensor} ({AB} meters).')
-    
-    CBP = 1500 # Costo Base Patrulla
+
+    CBP = 1500  # Costo Base Patrulla
     CBI = 4500  # Costo Base Intervención
 
-    T, TPP, TPI, TCP_array ,TCI_array , STOP_array , STOI_array , CI, CP, CINC, CIND, CPA = set_initial_conditions(DP,DI)
-    
+    T, TPP, TPI, TCP_array, TCI_array, STOP_array, STOI_array, CI, CP, CINC, CIND, CPA, STA = set_initial_conditions(DP, DI)
+
     repeat = True
 
     while repeat:
-       if DEBUG:
-        print(f"\nT={T} | TPP={TPP} | TPI={TPI}")
-        print(f"CI={CI} | CP={CP} | CINC={CINC} | CIND={CIND} | CPA={CPA}")
-        print(f"TCP_array: {TCP_array}")
-        print(f"TCI_array: {TCI_array}")
-        print(f"STOP_array: {STOP_array}")
-        print(f"STOI_array: {STOI_array}\n")
+
+        if DEBUG:
+            print(f"\nT={T} | TPP={TPP} | TPI={TPI}")
+            print(f"CI={CI} | CP={CP} | CINC={CINC} | CIND={CIND} | CPA={CPA}")
+            print(f"TCP_array: {TCP_array}")
+            print(f"TCI_array: {TCI_array}")
+            print(f"STOP_array: {STOP_array}")
+            print(f"STOI_array: {STOI_array}\n")
 
         candidates = [
-            (TPP, 0, lambda: drone_patrol(T, TPP, TCP_array, STOP_array, CP, CPA, FS)),
+            (TPP, 0, lambda: drone_patrol(T, TPP, TCP_array, STOP_array, CP, CPA, FS, STA)),
             (TPI, 1, lambda: incident(T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND))
         ]
 
         time_val, priority, event = min(candidates, key=lambda x: (x[0], x[1]))
-        
-        if DEBUG:
+
+        if True:
             print(f"[SELECTED EVENT] Priority={priority} at T={time_val}")
 
         variables = event()
-        
-        if priority == 0:  # patrol Event
-            T, TPP, TCP_array, STOP_array, CP, CPA = variables
-        else:              # incident Event 
+
+        if priority == 0:  # patrol event
+            T, TPP, TCP_array, STOP_array, CP, CPA, STA = variables
+        else:              # incident event
             T, TPI, TCI_array, STOI_array, CI, CINC, CIND = variables
 
         if T > TF:
             repeat = False
-    
-    PTOI_array, PROP_array, PINC, PIND, PPA, CM = calc_final_results(STOI_array, STOP_array, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T)
-    
+
+    PTOI_array, PROP_array, PINC, PIND, PPA, PTPA, CM = calc_final_results(
+        STOI_array, STOP_array, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T, STA
+    )
+
     return {
-        'INTERVENTION DRONES':DI,
-        'PATROL DRONES':DP,
-        'SENSOR RANGE (m)':AB,
-        'PATROL FREQUENCY (min)':FS,
+        'INTERVENTION DRONES': DI,
+        'PATROL DRONES': DP,
+        'SENSOR RANGE (m)': AB,
+        'PATROL FREQUENCY (min)': FS,
         **{f'PTOI_{i+1}': val for i, val in enumerate(PTOI_array)},
         **{f'PTOP_{i+1}': val for i, val in enumerate(PROP_array)},
-        'PINC':PINC,
-        'PIND':PIND,
-        'PPA':PPA,
-        'CM':CM
+        'PINC': PINC,
+        'PIND': PIND,
+        'PPA': PPA,
+        'PTPA': PTPA,
+        'CM': CM
     }
 
 # ===================================== MAIN ====================================== #
@@ -307,28 +355,28 @@ def main():
             "DP": 3,
             "DI": 1,
             "AB": 72,
-            "FS": 30
+            "FS": 50
         },
         "more_cover": {
             "DP": 5,
             "DI": 1,
             "AB": 138,
-            "FS": 15
+            "FS": 30
         },
         "better_attention": {
             "DP": 3,
             "DI": 2,
             "AB": 110,
-            "FS": 45
+            "FS": 50
         },
         "balanced": {
             "DP": 4,
-            "DI": 4,
-            "AB": 138,
-            "FS": 30
+            "DI": 2,
+            "AB": 110,
+            "FS": 40
         }
     }
-    scenario = scenarios["balanced"] 
+    scenario = scenarios["actual"] 
 
     result = simulation(
         scenario["DP"],
