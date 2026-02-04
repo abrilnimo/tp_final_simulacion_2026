@@ -1,4 +1,5 @@
 from scipy import stats
+import argparse
 import random
 import math
 import numpy as np
@@ -363,7 +364,17 @@ def main():
             "FS": 40
         }
     }
-    scenario = scenarios["actual"] 
+    parser = argparse.ArgumentParser(description="Simulación de drones")
+    parser.add_argument(
+        "scenario",
+        nargs="?",
+        choices=scenarios.keys(),
+        default="actual",
+        help="Escenario a simular"
+    )
+    args = parser.parse_args()
+
+    scenario = scenarios[args.scenario]
 
     result = simulation(
         scenario["DP"],
