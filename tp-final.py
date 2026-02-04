@@ -87,47 +87,30 @@ def incident_handling_time():
 
 
 def flight_time():
-    a = 1.0089418307175206
-    b = 1.450275616185169
-    c = 2.631976999236329
-    z = 0.30043146153130795
-    loc = 1.6664699525947562
-    scale = 81.87884462796703
-    
-    lower = 38
-    upper = 45
+    a = 0.9606873599819228
+    b = 1.042337817582711
+    loc = 37.99999999999999
+    scale = 7.000240227178866
 
-    u_min = stats.gausshyper.cdf(lower, a, b, c, z, loc=loc, scale=scale)
-    u_max = stats.gausshyper.cdf(upper, a, b, c, z, loc=loc, scale=scale)
-
-    u = np.random.uniform(u_min, u_max)
-    raw = stats.gausshyper.ppf(u, a, b, c, z, loc=loc, scale=scale)
-
+    raw = stats.beta.rvs(a, b, loc=loc, scale=scale)
     return max(1, int(math.ceil(raw)))
 
 
 def discharge_rate_patrol():
-    a = 1.551098217304939
-    loc = -1.2892834888568554
-    scale = 5.609751839910874
+    c = 0.4218763924189954
+    loc = 1.660264759397017
+    scale = 0.7237846891623617
 
-    lower = 1.8
-    upper = 2.0
-
-    u_min = stats.alpha.cdf(lower, a, loc=loc, scale=scale)
-    u_max = stats.alpha.cdf(upper, a, loc=loc, scale=scale)
-
-    u = np.random.uniform(u_min, u_max)
-    raw = stats.alpha.ppf(u, a, loc=loc, scale=scale)
+    raw = stats.triang.rvs(c, loc=loc, scale=scale)
     return raw
 
 def discharge_rate_incident():
-    c = 2.304260940632176
-    d = 0.4653897939523137
-    loc = 2.2354003437135417e-06
-    scale = 1.1720085657420807
+    c = 26.807001963424703
+    d = 0.03712798140157108
+    loc = 0.012834903958786325
+    scale = 4.37379652730878
 
-    lower = 1.8
+    lower = 1.7
     upper = 2.5
 
     u_min = stats.burr.cdf(lower, c, d, loc=loc, scale=scale)
