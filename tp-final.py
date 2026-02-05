@@ -343,25 +343,25 @@ def main():
             "DP": 3,
             "DI": 1,
             "AB": 72,
-            "FS": 90
+            "FS": 60
         },
         "more_cover": {
             "DP": 5,
             "DI": 1,
             "AB": 138,
-            "FS": 30
+            "FS": 44
         },
         "better_attention": {
             "DP": 3,
             "DI": 2,
             "AB": 110,
-            "FS": 50
+            "FS": 60
         },
         "balanced": {
             "DP": 4,
             "DI": 2,
             "AB": 110,
-            "FS": 40
+            "FS": 46
         }
     }
     parser = argparse.ArgumentParser(description="Simulación de drones")
