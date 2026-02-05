@@ -130,6 +130,8 @@ def set_initial_conditions(P, I):
     T = 0
     TPP = 0
     TPI = 0
+    TV = 0
+    TLL = 0
     TCP_array = create_array_0(P)
     TCI_array = create_array_0(I)
     STOP_array = create_array_0(P)
@@ -141,7 +143,7 @@ def set_initial_conditions(P, I):
     CIND = 0
     CPA = 0
     STA = 0
-    return T, TPP, TPI, TCP_array, TCI_array, STOP_array, STOI_array, STVP, CI, CP, CINC, CIND, CPA, STA
+    return T, TPP, TPI, TV, TLL, TCP_array, TCI_array, STOP_array, STOI_array, STVP, CI, CP, CINC, CIND, CPA, STA
 
 # ==================================== EVENTS ===================================== #
 
@@ -169,7 +171,7 @@ def incident(T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND):
         CIND += 1
     return T, TPI, TCI_array, STOI_array, CI, CINC, CIND
 
-def drone_patrol(T, TPP, TCP_array, STOP_array, CP, CPA, FS, STA, STVP):
+def drone_patrol(T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, FS, STA, STVP):
     T = TPP
     TPP = T + FS 
     
@@ -178,20 +180,36 @@ def drone_patrol(T, TPP, TCP_array, STOP_array, CP, CPA, FS, STA, STVP):
     TDCP = p_drone_charge_time(TVP, PDBP)
     
     CP += 1  # contador de patrullas
-    STVP += TVP 
+    
     
     j = min_tc_max_sto(TCP_array, STOP_array)
     
     if T >= TCP_array[j]:
         STOP_array[j] += T - TCP_array[j]
         TCP_array[j] = T + TVP + TDCP
+        if T >= TLL:
+            TV = TVP
+        else:
+            TV = TVP - (TLL - T)
+        TLL = T + TVP
+
     else:
+
+        if TCP_array[j] >= TLL:
+            TV = TVP
+        else:
+            TV = TVP - (TLL - TCP_array[j])
+
+        TCP_array[j] = TCP_array[j] + TVP + TDCP
+        CPA += 1 
         TA = TCP_array[j] - T
         STA += TA  
-        CPA += 1   
-        TCP_array[j] = TCP_array[j] + TVP + TDCP
+        TLL = TCP_array[j] - TVP
+        
     
-    return T, TPP, TCP_array, STOP_array, CP, CPA, STA, STVP
+    STVP += TV 
+
+    return T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, STA, STVP
 
 # ==================================== RESULTS ==================================== #
 
@@ -231,11 +249,6 @@ def average_delayed_patrol_time(STA, CPA):
     print(f"STA: {STA}\nCPA: {CPA}")
     return 0 if CPA == 0 else (STA / CPA)
 
-def delay_time_pct(STA, T):
-    print(f"Calculating Delay Time Percentage...")
-    print(f"STA: {STA}\nT: {T}")
-    return calculate_pct(STA, T)
-
 def non_patrol_time_pct(STVP, T):
     print(f"Calculating Non Patrol Time Percentage...")
     print(f"STVP: {STVP}\nT: {T}")
@@ -253,11 +266,10 @@ def calc_final_results(STOI, STOP, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI
     PIND = undetected_incidents_pct(CIND, CI)
     PPA = delayed_patrol_pct(CPA, CP)
     PTPA = average_delayed_patrol_time(STA, CPA)
-    PTA = delay_time_pct(STA, T)      
     PTSP = non_patrol_time_pct(STVP, T)   
     CM = monthly_cost(CBP, CA, DP, CBI, DI)
 
-    return PTOI_array, PTOP_array, PINC, PIND, PPA, PTPA, PTA, PTSP, CM
+    return PTOI_array, PTOP_array, PINC, PIND, PPA, PTPA, PTSP, CM
 
 # ================================== SIMULATION =================================== #
 
@@ -283,7 +295,7 @@ def simulation(DP, DI, AB, FS):
     CBP = 1500  # Costo Base Patrulla
     CBI = 4500  # Costo Base Intervención
 
-    T, TPP, TPI, TCP_array, TCI_array, STOP_array, STOI_array, STVP, CI, CP, CINC, CIND, CPA, STA = set_initial_conditions(DP, DI)
+    T, TPP, TPI, TV, TLL, TCP_array, TCI_array, STOP_array, STOI_array, STVP, CI, CP, CINC, CIND, CPA, STA = set_initial_conditions(DP, DI)
 
     repeat = True
 
@@ -297,12 +309,13 @@ def simulation(DP, DI, AB, FS):
             print(f"STOP_array: {STOP_array}")
             print(f"STOI_array: {STOI_array}")
             print(f"STVP: {STVP}\n")
+            print(f"TV: {TV}\n")
 
         if TPP <= TPI:  # Patrol event
             if DEBUG:
                 print(f"[SELECTED EVENT] Priority=0 at T={TPP}")
-            T, TPP, TCP_array, STOP_array, CP, CPA, STA, STVP = drone_patrol(
-                T, TPP, TCP_array, STOP_array, CP, CPA, FS, STA, STVP
+            T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, STA, STVP = drone_patrol(
+                T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, FS, STA, STVP
             )
         else:  # Incident event
             if DEBUG:
@@ -314,7 +327,7 @@ def simulation(DP, DI, AB, FS):
         if T > TF:
             repeat = False
 
-    PTOI_array, PTOP_array, PINC, PIND, PPA, PTPA, PTA, PTSP, CM = calc_final_results(
+    PTOI_array, PTOP_array, PINC, PIND, PPA, PTPA, PTSP, CM = calc_final_results(
         STOI_array, STOP_array, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T, STA, STVP
     )
 
@@ -329,7 +342,6 @@ def simulation(DP, DI, AB, FS):
         'PIND': PIND,
         'PPA': PPA,
         'PTPA': PTPA,
-        'PTA': PTA,     
         'PTSP': PTSP,   
         'CM': CM
     }
@@ -343,7 +355,7 @@ def main():
             "DP": 3,
             "DI": 1,
             "AB": 72,
-            "FS": 60
+            "FS": 40
         },
         "more_cover": {
             "DP": 5,
