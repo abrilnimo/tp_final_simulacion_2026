@@ -9,7 +9,7 @@ import numpy as np
 DEBUG = False
 HV = float('inf')
 TF = 2628000                      # five years 2628000
-security_waiting_time_I = 35    # minutes 
+security_waiting_time_I = 30    # minutes 
 security_waiting_time_P = 20    # minutes
 i_drone_charge_rate = 1.6       # % per minute
 p_drone_charge_rate = 1.25      # % per minute
@@ -44,7 +44,7 @@ def non_det_prob(AB):
     det_prob = max(0.0, min(1.0, det_prob))
     return 1 - det_prob
 
-def incident_det_prob(AB):
+def incident_det_prob(AB, TLL, T):
     
     R1 = random.random()
     R2 = random.random()
@@ -56,7 +56,10 @@ def incident_det_prob(AB):
         if R2 < PnoDet:
             return False
         else:
-            return True    
+            if TLL >= T:
+                return True
+            else:
+                return False    
 
 # ============================== AUXILIARY FUNCTIONS ============================== #
 
@@ -149,11 +152,11 @@ def set_initial_conditions(P, I):
 
 # ==================================== EVENTS ===================================== #
 
-def incident(T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND):
+def incident(T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND, TLL):
     T = TPI
     II = time_between_incidents()
     TPI = T + II
-    incident_detected = incident_det_prob(AB)
+    incident_detected = incident_det_prob(AB, TLL, T)
     CI += 1  # contador de incidentes
     if incident_detected:
         PDBI = discharge_rate_incident()
@@ -320,7 +323,7 @@ def simulation(DP, DI, AB, FS):
             if DEBUG:
                 print(f"[SELECTED EVENT] Priority=1 at T={TPI}")
             T, TPI, TCI_array, STOI_array, CI, CINC, CIND = incident(
-                T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND
+                T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND, TLL
             )
 
         if T > TF:
