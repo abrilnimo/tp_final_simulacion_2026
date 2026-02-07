@@ -13,7 +13,8 @@ security_waiting_time_I = 25    # minutes
 security_waiting_time_P = 20    # minutes
 i_drone_charge_rate = 1.6       # % per minute
 p_drone_charge_rate = 1.25      # % per minute
-
+cont = 0
+conta = 0
 # ================================== SUBROUTINES ================================== #
 
 def min_tc_max_sto(TC, STO):
@@ -175,6 +176,8 @@ def incident(T, TPI, TCI_array, STOI_array, CI, CINC, AB, CIND, TLL):
     return T, TPI, TCI_array, STOI_array, CI, CINC, CIND
 
 def drone_patrol(T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, FS, STA):
+    global cont
+    global conta
     T = TPP
     TPP = T + FS 
     
@@ -187,14 +190,16 @@ def drone_patrol(T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, FS, STA):
     j = min_tc_max_sto(TCP_array, STOP_array)
     
     if T >= TCP_array[j]:
+        cont += 1
         STOP_array[j] += T - TCP_array[j]
         TCP_array[j] = T + TVP + TDCP
         TLL = T + TVP
     else:
-        TCP_array[j] = TCP_array[j] + TVP + TDCP
-        CPA += 1 
+        conta += 1
         TA = TCP_array[j] - T
         STA += TA  
+        TCP_array[j] = TCP_array[j] + TVP + TDCP
+        CPA += 1 
         TLL = TCP_array[j] + TVP
         
     return T, TPP, TV, TLL, TCP_array, STOP_array, CP, CPA, STA
@@ -240,6 +245,7 @@ def average_delayed_patrol_time(STA, CPA):
 def monthly_cost(CBP, CA, DP, CBI, DI):
     print(f"Calculating Monthly Cost...")
     print(f"CBP: {CBP}\nCA: {CA}\nDP: {DP}\nCBI: {CBI}\nDI: {DI}")
+    print("Contador de patrullas sin atraso:", cont)
     return (CBP + CA) * DP + CBI * DI
 
 def calc_final_results(STOI, STOP, CINC, CIND, CI, CPA, CP, CBP, CA, DP, CBI, DI, T, STA):
@@ -291,6 +297,7 @@ def simulation(DP, DI, AB, FS):
             print(f"STOP_array: {STOP_array}")
             print(f"STOI_array: {STOI_array}")
             print(f"TV: {TV}\n")
+        
 
         if TPP <= TPI:  # Patrol event
             if DEBUG:
@@ -323,7 +330,9 @@ def simulation(DP, DI, AB, FS):
         'PIND': PIND,
         'PPA': PPA,
         'PTPA': PTPA,
-        'CM': CM
+        'CM': CM,
+        'CONT_NO_DELAY_PATROL': cont,
+        'CONT_DELAY_PATROL': conta
     }
 
 # ===================================== MAIN ====================================== #
@@ -341,7 +350,7 @@ def main():
             "DP": 5,
             "DI": 1,
             "AB": 138,
-            "FS": 40
+            "FS": 38
         },
         "better_attention": {
             "DP": 3,
@@ -352,8 +361,8 @@ def main():
         "balanced": {
             "DP": 4,
             "DI": 2,
-            "AB": 110,
-            "FS": 45
+            "AB": 138,
+            "FS": 46
         }
     }
     parser = argparse.ArgumentParser(description="Simulación de drones")
