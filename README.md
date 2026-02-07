@@ -208,7 +208,7 @@ Dataset:
 
 ## Canva (PPT)
 
-[https://www.canva.com/design/DAG5kveYyrs/vqzTcl_oVHfWxiEA4EgoVQ/editutm_content=DAG5kveYyrs&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton]
+https://www.canva.com/design/DAG5kveYyrs/vqzTcl_oVHfWxiEA4EgoVQ/editutm_content=DAG5kveYyrs&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton
 
 
 
