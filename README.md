@@ -203,3 +203,12 @@ Dataset:
 [https://www.kaggle.com/datasets/datasetengineer/integrated-emergency-response-dataset-ierad](https://www.kaggle.com/datasets/datasetengineer/integrated-emergency-response-dataset-ierad)
 
 [https://www.kaggle.com/datasets/corefinder/simdrone-emergency-uav-dataset](https://www.kaggle.com/datasets/corefinder/simdrone-emergency-uav-dataset)
+
+# Links relacionados
+
+## Canva (PPT)
+
+[https://www.canva.com/design/DAG5kveYyrs/vqzTcl_oVHfWxiEA4EgoVQ/editutm_content=DAG5kveYyrs&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton]
+
+
+
